@@ -14,15 +14,16 @@ class AssignmentController extends Controller
     {
         $req = RequestModel::findOrFail($id);
 
-        if ($req->estado !== 'validado') {
-            return back()->withErrors(['msg' => 'La solicitud debe estar validada antes de asignar un vehículo.']);
+        // Permitir asignar si está pendiente o validado
+        if (!in_array($req->estado, ['pendiente', 'validado'])) {
+            return back()->withErrors(['msg' => 'La solicitud debe estar pendiente o validada para asignar un vehículo.']);
         }
 
-        // Reglas de selección de vehículo
+        // Seleccionar vehículo según peso
         $vehiculo = $this->seleccionarVehiculo($req);
 
         if (!$vehiculo) {
-            return back()->withErrors(['msg' => 'No hay vehículos disponibles en este momento.']);
+            return back()->withErrors(['msg' => 'No hay vehículos disponibles del tipo requerido en este momento.']);
         }
 
         DB::transaction(function () use ($req, $vehiculo) {
@@ -42,40 +43,28 @@ class AssignmentController extends Controller
             $req->estado = 'asignado';
             $req->save();
 
-            // Registro en bitácora
+            // Registrar en bitácora
             LogEntry::create([
                 'request_id' => $req->id,
                 'evento' => 'Asignación',
-                'descripcion' => 'Vehículo ' . $vehiculo->nombre . ' asignado automáticamente.',
+                'descripcion' => "Vehículo {$vehiculo->tipo} asignado: {$vehiculo->nombre}",
                 'fecha' => now()
             ]);
         });
 
-        return back()->with('success', 'Vehículo asignado correctamente.');
+        return back()->with('success', "Vehículo {$vehiculo->nombre} asignado correctamente.");
     }
-
 
     // -----------------------------
     // LÓGICA DE SELECCIÓN DE VEHÍCULO
     // -----------------------------
     private function seleccionarVehiculo($req)
     {
-        // Regla demo: si destino contiene palabra "torre" → zona difícil → dron
-        $zonaDificil = str_contains(strtolower($req->destino), 'torre');
+        $tipoVehiculo = $req->peso < 0.5 ? 'robot' : 'dron';
 
-        if ($zonaDificil) {
-            // Buscar dron disponible
-            $dron = Vehicle::where('tipo', 'dron')
-                ->where('estado', 'disponible')
-                ->first();
-
-            if ($dron) return $dron;
-        }
-
-        // Si no, asignar cualquier vehículo disponible con capacidad suficiente
+        // Buscar el primer vehículo disponible del tipo correcto
         return Vehicle::where('estado', 'disponible')
-            ->where('capacidad', '>=', $req->peso)
-            ->orderBy('id')
-            ->first();
+                      ->where('tipo', $tipoVehiculo)
+                      ->first();
     }
 }

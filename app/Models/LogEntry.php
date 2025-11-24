@@ -19,6 +19,6 @@ class LogEntry extends Model
 
     public function request()
     {
-        return $this->belongsTo(Request::class);
+        return $this->belongsTo(RequestModel::class, 'request_id');
     }
 }

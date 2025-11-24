@@ -33,10 +33,6 @@ class Request extends Model
         return $this->hasOne(Assignment::class);
     }
 
-    public function logs()
-    {
-        return $this->hasMany(LogEntry::class);
-    }
 
     public function delivery()
     {
@@ -50,5 +46,9 @@ class Request extends Model
     public function vehiculo()
     {
         return $this->belongsTo(Vehiculo::class);
+    }
+    public function logs()
+    {
+        return $this->hasMany(LogEntry::class);
     }
 }

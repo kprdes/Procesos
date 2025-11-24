@@ -6,7 +6,8 @@ use App\Models\Request as RequestModel;
 use Illuminate\Http\Request;
 use App\Services\AsignacionService;
 use Illuminate\Support\Facades\Auth;
-
+use Illuminate\Support\Facades\Log;
+use App\Models\LogEntry;
 class RequestController extends Controller
 {
     // Listado para el usuario
@@ -67,6 +68,19 @@ class RequestController extends Controller
             'horario'       => $request->horario,
             'pin_respaldo'  => $pin,
         ]);
+        LogEntry::create([
+            'request_id' => $req->id,
+            'evento' => 'Solicitud creada',
+            'descripcion' => 'La solicitud fue creada por el usuario.',
+            'fecha' => now(),
+        ]);
+        LogEntry::create([
+            'request_id' => $req->id,
+            'evento' => 'Solicitud creada',
+            'descripcion' => 'Solicitud validada',
+            'fecha' => now(),
+        ]);
+
 
         return redirect()
             ->route('requests.index')
@@ -87,8 +101,11 @@ class RequestController extends Controller
             abort(403);
         }
 
-        return view('requests.show', compact('req'));
+        // Traer los logs de esta solicitud
+        $logs = $req->logs()->orderBy('fecha', 'asc')->get();
+        return view('requests.show', compact('req', 'logs'));
     }
+
 
     // Vista admin para ver todas las solicitudes
     public function adminList()
@@ -101,16 +118,92 @@ class RequestController extends Controller
     public function validateRequest($id, AsignacionService $asignacionService)
     {
         $req = RequestModel::findOrFail($id);
+        
+        // Intentar asignar vehículo
+        $asignado = $asignacionService->asignarVehiculo($req);
 
-        // Marcar como validada
-        $req->estado = 'validado';
+        if ($asignado) {
+            $mensaje = "Solicitud validada y vehículo asignado.";
+        } else {
+            // Si no hay vehículo disponible, solo validamos
+            $req->estado = 'validado';
+            $req->save();
+            $mensaje = "Solicitud validada pero no hay vehículo disponible. Intenta asignar más tarde.";
+        }
+
+        // Notificar al usuario (puedes ajustar el estado de la notificación según si se asignó vehículo o no)
+        $req->user->notify(
+            new \App\Notifications\EstadoSolicitudNotification($req, $req->estado)
+        );
+
+        return back()->with('success', $mensaje);
+    }
+
+
+    public function exportCsv()
+    {
+        $requests = \App\Models\Request::where('user_id', Auth::id())->get();
+
+        $filename = 'mis_solicitudes.csv';
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => "attachment; filename=\"$filename\"",
+        ];
+
+        $callback = function() use ($requests) {
+            $file = fopen('php://output', 'w');
+
+            // Encabezados del CSV
+            fputcsv($file, ['ID', 'Origen', 'Destino', 'Peso', 'Dimensiones', 'Tipo', 'Estado', 'Horario', 'PIN']);
+
+            // Filas con los datos de cada solicitud
+            foreach ($requests as $r) {
+                fputcsv($file, [
+                    $r->id,
+                    $r->origen,
+                    $r->destino,
+                    $r->peso,
+                    $r->dimensiones,
+                    $r->tipo,
+                    $r->estado,
+                    $r->horario,
+                    $r->pin_respaldo,
+                ]);
+            }
+
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    public function updateStatus(Request $request, $id)
+    {
+        $req = \App\Models\Request::findOrFail($id);
+
+        // Validar que el usuario sea admin/operario
+        if (!auth()->user()->isAdmin() && !auth()->user()->isOperario()) {
+            abort(403);
+        }
+
+        // Validar el estado recibido
+        $request->validate([
+            'estado' => 'required|in:pendiente,validado,asignado,fallido,completado'
+        ]);
+
+        $req->estado = $request->estado;
         $req->save();
 
-        // Llamar asignación automática
-        $asignacionService->asignarVehiculo($req);
+        // Crear log del cambio
+        \App\Models\LogEntry::create([
+            'request_id' => $req->id,
+            'evento' => 'Cambio de estado',
+            'descripcion' => "Estado cambiado a: {$req->estado}",
+            'fecha' => now(),
+        ]);
 
-        return back()
-            ->with('success', 'Solicitud validada y asignación procesada.');
+        return back()->with('success', 'Estado actualizado correctamente.');
     }
+
 
 }

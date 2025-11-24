@@ -11,6 +11,7 @@ use App\Http\Controllers\LogController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\DeliveryController;
+use App\Http\Controllers\NotificacionController;
 
 
 // =============================================
@@ -115,6 +116,19 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('/admin/vehiculos/{id}/estado', [MaintenanceController::class, 'updateEstado'])
         ->name('vehiculos.updateEstado');
+
+    Route::get('/solicitudes/{id}/bitacora', [LogController::class, 'index'])
+    ->name('bitacora.index');
+
+    Route::get('/notificaciones', [NotificacionController::class, 'index'])
+        ->name('notificaciones.index');
+
+    Route::post('/notificaciones/{id}/leer', [NotificacionController::class, 'marcarLeida'])
+        ->name('notificaciones.leer');
+
+    Route::get('/requests/export-csv', [RequestController::class, 'exportCsv'])->name('requests.exportCsv');
+    Route::post('/requests/{id}/update-status', [RequestController::class, 'updateStatus'])
+        ->name('requests.updateStatus');
 });
 
 

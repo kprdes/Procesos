@@ -3,23 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\Request as RequestModel;
-use Illuminate\Support\Facades\Auth;
+use App\Models\LogEntry; // Asegúrate de usar LogEntry y no Log
 
 class LogController extends Controller
 {
-    public function index($id)
+    public function index($requestId)
     {
-        $req = RequestModel::with('logs')->findOrFail($id);
+        // Buscar la solicitud
+        $req = RequestModel::findOrFail($requestId);
 
-        // Seguridad: solo admin y operario pueden ver bitácora completa
-        if (!Auth::user()->isAdmin() && !Auth::user()->isOperario()) {
-            abort(403);
-        }
+        // Traer todos los logs asociados a esta solicitud, ordenados por fecha
+        $logs = $req->logs()->orderBy('fecha', 'asc')->get();
 
-        // Ordenar logs del más antiguo al más reciente
-        $logs = $req->logs()->orderBy('fecha')->get();
-
+        // Pasar la solicitud y los logs a la vista
         return view('bitacora.index', compact('req', 'logs'));
     }
 }
-    
