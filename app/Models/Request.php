@@ -47,4 +47,8 @@ class Request extends Model
     {
         return $this->hasMany(Incident::class);
     }
+    public function vehiculo()
+    {
+        return $this->belongsTo(Vehiculo::class);
+    }
 }

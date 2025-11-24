@@ -12,19 +12,24 @@
         <h1 class="font-bold text-xl">Sistema de Entregas</h1>
 
         <div class="space-x-4">
-            <a href="/dashboard" class="hover:underline">Inicio</a>
+            <a href="{{ route('dashboard') }}" class="hover:underline">Inicio</a>
 
             @if(auth()->check())
                 <a href="{{ route('requests.index') }}" class="hover:underline">Solicitudes</a>
 
-                @if(auth()->user()->isAdmin())
+                {{-- Solo admin --}}
+                @if(method_exists(auth()->user(), 'isAdmin') && auth()->user()->isAdmin())
+                    <a href="{{ route('requests.admin') }}" class="hover:underline">Solicitudes (Admin)</a>
                     <a href="{{ route('vehiculos.index') }}" class="hover:underline">Vehículos</a>
                 @endif
-
+                @if(auth()->user()->isAdmin())
+                    <a href="{{ route('monitor.index') }}">Monitoreo</a>
+                @endif
                 <form method="POST" action="{{ route('logout') }}" class="inline">
                     @csrf
                     <button class="hover:underline">Salir</button>
                 </form>
+                
             @endif
         </div>
     </nav>
@@ -35,4 +40,3 @@
 
 </body>
 </html>
-        

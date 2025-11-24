@@ -21,7 +21,7 @@
 
 
 {{-- GENERAR QR --}}
-@if($req->estado === 'validada' && !$req->qr_code_path)
+@if($req->estado === 'asignado' && !$req->qr_code_path)
     <form action="{{ route('requests.qr', $req->id) }}" method="POST" class="mt-4">
         @csrf
         <button class="bg-green-700 text-white px-4 py-2 rounded">
@@ -39,10 +39,6 @@
 
 {{-- ENLACES --}}
 <div class="mt-6">
-    <a class="text-blue-600 underline"
-       href="{{ route('bitacora.index', $req->id) }}">
-       Ver bitácora
-    </a>
 
     @if(auth()->user()->isAdmin() || auth()->user()->isOperario())
         <br>
@@ -50,6 +46,9 @@
            href="{{ route('incidencias.index', $req->id) }}">
            Ver incidencias
         </a>
+    @endif
+    @if($req->vehiculo_id)
+        <p><strong>Vehículo asignado:</strong> {{ $req->vehiculo->nombre }}</p>
     @endif
 </div>
 

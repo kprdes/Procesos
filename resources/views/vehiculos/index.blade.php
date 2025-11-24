@@ -1,6 +1,9 @@
 <x-app-layout>
     <h1 class="text-2xl font-bold mb-4">Gestión de Vehículos</h1>
-
+    <a href="{{ route('vehiculos.create') }}" 
+    class="bg-green-600 text-white px-4 py-2 rounded mb-4 inline-block">
+        + Crear Vehículo
+    </a>
     <table class="w-full border">
         <thead>
             <tr class="bg-gray-200">
@@ -24,9 +27,9 @@
                         <form action="{{ route('vehiculos.updateEstado', $v->id) }}" method="POST">
                             @csrf
                             <select name="estado" class="border p-1">
-                                <option value="disponible">Disponible</option>
-                                <option value="ocupado">Ocupado</option>
-                                <option value="mantenimiento">Mantenimiento</option>
+                                <option value="disponible" {{ $v->estado == 'disponible' ? 'selected' : '' }}>Disponible</option>
+                                <option value="ocupado" {{ $v->estado == 'ocupado' ? 'selected' : '' }}>Ocupado</option>
+                                <option value="mantenimiento" {{ $v->estado == 'mantenimiento' ? 'selected' : '' }}>Mantenimiento</option>
                             </select>
 
                             <button class="bg-blue-600 text-white px-3 py-1 rounded ml-1">

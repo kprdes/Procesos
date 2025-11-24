@@ -3,8 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Request as RequestModel;
+use Illuminate\Http\Request;
+use BaconQrCode\Writer;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use Illuminate\Support\Facades\Storage;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class QrController extends Controller
 {
@@ -12,32 +16,28 @@ class QrController extends Controller
     {
         $req = RequestModel::findOrFail($id);
 
-        // Seguridad: solo lo genera el owner o admin/operario
-        if (!auth()->user()->isAdmin() &&
-            !auth()->user()->isOperario() &&
-            $req->user_id !== auth()->id()) {
-            abort(403);
-        }
-
-        // Contenido del QR: ID + PIN de respaldo
-        $contenido = json_encode([
-            'request_id' => $req->id,
-            'pin' => $req->pin_respaldo
-        ]);
-
-        // Nombre del archivo
-        $filename = "qr/solicitud_" . $req->id . ".png";
-
-        // Generar QR como imagen PNG
-        Storage::disk('public')->put(
-            $filename,
-            QrCode::format('png')->size(300)->generate($contenido)
+        // Renderer universal compatible con bacon-qr-code 1.x
+        $renderer = new ImageRenderer(
+            new RendererStyle(300),
+            new SvgImageBackEnd()
         );
 
-        // Guardar path en la solicitud
-        $req->qr_code_path = $filename;
+        $writer = new Writer($renderer);
+
+        // Información codificada
+        $contenido = "Entrega ID: {$req->id} - PIN: {$req->pin_respaldo}";
+
+        // Generate SVG
+        $svg = $writer->writeString($contenido);
+
+        // Guardado del archivo
+        $path = "qr/qr_{$req->id}.svg";
+        Storage::disk('public')->put($path, $svg);
+
+        // Guardar en DB
+        $req->qr_code_path = $path;
         $req->save();
 
-        return back()->with('success', 'Código QR generado correctamente.');
+        return back()->with('success', 'QR generado correctamente.');
     }
 }
